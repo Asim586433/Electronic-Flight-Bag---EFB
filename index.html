@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Electronic Flight Bag - EFB Prototype</title>
+    
+    <!-- Mapbox GL JS -->
+    <script src='https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.js'></script>
+    <link href='https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.css' rel='stylesheet' />
+    
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            overflow: hidden;
+            background: #0a0a0a;
+            color: #ffffff;
+        }
+
+        #map {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            right: 0;
+        }
+
+        /* Glass Panel Effect */
+        .glass-panel {
+            background: rgba(20, 20, 30, 0.8);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        /* Top Bar */
+        .top-bar {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            padding: 12px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            z-index: 10;
+        }
+
+        .app-title {
+            font-weight: 600;
+            font-size: 16px;
+            letter-spacing: 2px;
+            color: #00ffff;
+            text-shadow: 0 0 10px rgba(0, 255, 255, 0.3);
+        }
+
+        .title-center {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            font-weight: 700;
+            font-size: 18px;
+            background: linear-gradient(135deg, #fff 0%, #aaccff 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* Altitude Indicator */
+        .altitude-panel {
+            position: absolute;
+            top: 100px;
+            right: 20px;
+            width: 120px;
+            padding: 15px;
+            z-index: 10;
+            text-align: center;
+        }
+
+        .altitude-value {
+            font-size: 28px;
+            font-weight: 700;
+            color: #00ffff;
+            margin: 5px 0;
+        }
+
+        .altitude-unit {
+            font-size: 12px;
+            color: #8899aa;
+        }
+
+        .altitude-slider {
+            width: 100%;
+            margin: 10px 0;
+            -webkit-appearance: none;
+            background: transparent;
+        }
+
+        .altitude-slider::-webkit-slider-runnable-track {
+            height: 4px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 2px;
+        }
+
+        .altitude-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #00ffff;
+            margin-top: -6px;
+            cursor: pointer;
+            box-shadow: 0 0 10px #00ffff;
+        }
+
+        /* Layer Control Panel */
+        .layer-panel {
+            position: absolute;
+            top: 100px;
+            left: 20px;
+            width: 280px;
+            max-height: 70vh;
+            overflow-y: auto;
+            z-index: 10;
+            padding: 15px;
+        }
+
+        .layer-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .layer-header h3 {
+            font-size: 16px;
+            font-weight: 600;
+            color: #fff;
+        }
+
+        .layer-header i {
+            color: #00ffff;
+            cursor: pointer;
+        }
+
+        .layer-item {
+            display: flex;
+            align-items: center;
+            padding: 10px;
+            margin: 5px 0;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .layer-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .layer-item input[type="checkbox"] {
+            margin-right: 12px;
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            accent-color: #00ffff;
+        }
+
+        .layer-icon {
+            width: 24px;
+            margin-right: 12px;
+            color: #00ffff;
+            font-size: 14px;
+        }
+
+        .layer-info {
+            flex: 1;
+        }
+
+        .layer-name {
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .layer-type {
+            font-size: 10px;
+            color: #8899aa;
+        }
+
+        .layer-opacity {
+            width: 60px;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 2px;
+            margin-left: 10px;
+            position: relative;
+        }
+
+        .layer-opacity-fill {
+            height: 100%;
+            background: #00ffff;
+            border-radius: 2px;
+            width: 100%;
+        }
+
+        /* Bottom Status Bar */
+        .status-bar {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-around;
+            z-index: 10;
+        }
+
+        .status-item {
+            text-align: center;
+        }
+
+        .status-icon {
+            font-size: 16px;
+            color: #00ffff;
+            margin-bottom: 4px;
+        }
+
+        .status-value {
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .status-label {
+            font-size: 10px;
+            color: #8899aa;
+        }
+
+        /* Bottom Navigation */
+        .bottom-nav {
+            position: absolute;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 10px;
+            z-index: 10;
+            padding: 8px 16px;
+            border-radius: 30px;
+        }
+
+        .nav-item {
+            padding: 10px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .nav-item i {
+            font-size: 14px;
+        }
+
+        .nav-item.active {
+            background: #00ffff;
+            color: #000;
+        }
+
+        .nav-item:not(.active):hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        /* Aircraft Marker */
+        .aircraft-marker {
+            width: 32px;
+            height: 32px;
+            background: rgba(0, 255, 255, 0.2);
+            border: 2px solid #00ffff;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.3);
+        }
+
+        .aircraft-marker i {
+            color: #00ffff;
+            font-size: 16px;
+            transform: rotate(45deg);
+        }
+
+        /* Debug Panel */
+        .debug-panel {
+            position: absolute;
+            bottom: 200px;
+            right: 20px;
+            width: 200px;
+            padding: 15px;
+            z-index: 10;
+            font-size: 12px;
+        }
+
+        .debug-item {
+            display: flex;
+            justify-content: space-between;
+            margin: 5px 0;
+            color: #8899aa;
+        }
+
+        .debug-value {
+            color: #00ffff;
+            font-weight: 600;
+        }
+
+        /* Weather Radar Animation */
+        .radar-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+            z-index: 5;
+            background: repeating-linear-gradient(
+                45deg,
+                rgba(0, 255, 255, 0.02) 0px,
+                rgba(0, 255, 255, 0.02) 10px,
+                rgba(0, 100, 255, 0.02) 10px,
+                rgba(0, 100, 255, 0.02) 20px
+            );
+            animation: radar-sweep 4s linear infinite;
+        }
+
+        @keyframes radar-sweep {
+            0% { opacity: 0.3; }
+            50% { opacity: 0.6; }
+            100% { opacity: 0.3; }
+        }
+
+        /* Wind Particles Canvas */
+        #windCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 6;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 768px) {
+            .layer-panel {
+                width: 240px;
+            }
+            
+            .title-center {
+                font-size: 14px;
+            }
+            
+            .nav-item span {
+                display: none;
+            }
+            
+            .nav-item i {
+                font-size: 18px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+    
+    <!-- Wind Particles Canvas -->
+    <canvas id="windCanvas"></canvas>
+    
+    <!-- Radar Animation Overlay -->
+    <div class="radar-overlay" id="radarOverlay" style="display: none;"></div>
+
+    <!-- Top Bar -->
+    <div class="top-bar glass-panel">
+        <i class="fas fa-bars" style="color: #00ffff; cursor: pointer;"></i>
+        <span class="title-center">ELECTRONIC FLIGHT BAG</span>
+        <i class="fas fa-location-arrow" style="color: #00ffff; cursor: pointer;" onclick="centerOnAircraft()"></i>
+    </div>
+
+    <!-- Altitude Indicator -->
+    <div class="altitude-panel glass-panel">
+        <div style="font-size: 12px; color: #8899aa;">ALTITUDE</div>
+        <div class="altitude-value" id="altitudeDisplay">5.0K</div>
+        <div class="altitude-unit">FEET</div>
+        <input type="range" class="altitude-slider" id="altitudeSlider" min="0" max="50000" value="5000" step="100">
+        <div style="font-size: 10px; color: #8899aa; margin-top: 5px;">
+            <span>0</span> <span style="float: right;">50K</span>
+        </div>
+    </div>
+
+    <!-- Layer Control Panel -->
+    <div class="layer-panel glass-panel">
+        <div class="layer-header">
+            <h3><i class="fas fa-layer-group" style="margin-right: 8px;"></i> LAYERS</h3>
+            <i class="fas fa-times" onclick="toggleLayerPanel()"></i>
+        </div>
+        
+        <div id="layersContainer"></div>
+    </div>
+
+    <!-- Bottom Status Bar -->
+    <div class="status-bar glass-panel">
+        <div class="status-item">
+            <div class="status-icon"><i class="fas fa-satellite-dish"></i></div>
+            <div class="status-value">3D</div>
+            <div class="status-label">GPS</div>
+        </div>
+        <div class="status-item">
+            <div class="status-icon"><i class="fas fa-plane"></i></div>
+            <div class="status-value">12</div>
+            <div class="status-label">TRAFFIC</div>
+        </div>
+        <div class="status-item">
+            <div class="status-icon"><i class="fas fa-cloud-rain"></i></div>
+            <div class="status-value">ON</div>
+            <div class="status-label">WEATHER</div>
+        </div>
+        <div class="status-item">
+            <div class="status-icon"><i class="fas fa-download"></i></div>
+            <div class="status-value">75%</div>
+            <div class="status-label">OFFLINE</div>
+        </div>
+        <div class="status-item">
+            <div class="status-icon"><i class="fas fa-battery-three-quarters"></i></div>
+            <div class="status-value">87%</div>
+            <div class="status-label">BATTERY</div>
+        </div>
+    </div>
+
+    <!-- Bottom Navigation -->
+    <div class="bottom-nav glass-panel">
+        <div class="nav-item active" onclick="switchScreen('map')">
+            <i class="fas fa-map"></i>
+            <span>Map</span>
+        </div>
+        <div class="nav-item" onclick="switchScreen('layers')">
+            <i class="fas fa-layers"></i>
+            <span>Layers</span>
+        </div>
+        <div class="nav-item" onclick="switchScreen('offline')">
+            <i class="fas fa-download"></i>
+            <span>Offline</span>
+        </div>
+        <div class="nav-item" onclick="switchScreen('settings')">
+            <i class="fas fa-cog"></i>
+            <span>Settings</span>
+        </div>
+        <div class="nav-item" onclick="switchScreen('debug')">
+            <i class="fas fa-chart-line"></i>
+            <span>Debug</span>
+        </div>
+    </div>
+
+    <!-- Debug Panel (hidden by default) -->
+    <div class="debug-panel glass-panel" id="debugPanel" style="display: none;">
+        <div style="font-weight: 600; margin-bottom: 10px;">PERFORMANCE</div>
+        <div class="debug-item">
+            <span>FPS</span>
+            <span class="debug-value" id="fpsValue">60</span>
+        </div>
+        <div class="debug-item">
+            <span>Memory</span>
+            <span class="debug-value" id="memoryValue">124 MB</span>
+        </div>
+        <div class="debug-item">
+            <span>Layers</span>
+            <span class="debug-value" id="layersValue">8</span>
+        </div>
+        <div class="debug-item">
+            <span>Zoom</span>
+            <span class="debug-value" id="zoomValue">8.5</span>
+        </div>
+        <div class="debug-item">
+            <span>Lat/Lon</span>
+            <span class="debug-value" id="coordValue">37.7, -122.4</span>
+        </div>
+        <div class="debug-item">
+            <span>Cache</span>
+            <span class="debug-value" id="cacheValue">87%</span>
+        </div>
+    </div>
+
+    <script>
+        // Mapbox Access Token (public demo token)
+        mapboxgl.accessToken = 'pk.eyJ1IjoibW9ja2VmcGxvdCIsImEiOiJjbHNncTkxamowMXZvMmtxcGZ6czk2ZmE1In0.6V3kQvTLl98KqmGgQk8FmA';
+
+        // Initialize map
+        const map = new mapboxgl.Map({
+            container: 'map',
+            style: 'mapbox://styles/mapbox/dark-v11',
+            center: [-122.4194, 37.7749], // San Francisco
+            zoom: 9,
+            pitch: 45,
+            bearing: 0
+        });
+
+        // Add navigation control
+        map.addControl(new mapboxgl.NavigationControl(), 'top-right');
+
+        // Mock data storage
+        const mockData = {
+            airports: [],
+            airspaces: [],
+            navaids: [],
+            traffic: []
+        };
+
+        // Layer definitions
+        const layers = [
+            { id: 'base', name: 'Base Map', type: 'Base', icon: 'fa-map', visible: true, category: 'base' },
+            { id: 'vfr', name: 'VFR Sectional', type: 'Chart', icon: 'fa-map', visible: false, category: 'chart' },
+            { id: 'ifr', name: 'IFR Enroute', type: 'Chart', icon: 'fa-map', visible: false, category: 'chart' },
+            { id: 'tac', name: 'TAC Chart', type: 'Chart', icon: 'fa-map', visible: false, category: 'chart' },
+            { id: 'airports', name: 'Airports', type: 'Overlay', icon: 'fa-building', visible: true, category: 'overlay' },
+            { id: 'airspaces', name: 'Airspaces', type: 'Overlay', icon: 'fa-draw-polygon', visible: true, category: 'overlay' },
+            { id: 'navaids', name: 'Navaids', type: 'Overlay', icon: 'fa-broadcast-tower', visible: false, category: 'overlay' },
+            { id: 'weather', name: 'Weather Radar', type: 'Weather', icon: 'fa-cloud-rain', visible: false, category: 'weather' },
+            { id: 'wind', name: 'Wind Particles', type: 'Weather', icon: 'fa-wind', visible: true, category: 'weather' },
+            { id: 'traffic', name: 'Traffic', type: 'Traffic', icon: 'fa-plane', visible: true, category: 'traffic' }
+        ];
+
+        // Current state
+        let currentAltitude = 5000;
+        let currentScreen = 'map';
+        let windParticles = [];
+        let animationFrame;
+        let lastFpsUpdate = performance.now();
+        let frames = 0;
+        let currentFps = 60;
+
+        // Generate mock GeoJSON data
+        function generateMockData() {
+            // Airports (Bay Area)
+            const airports = [
+                { name: 'San Francisco Intl', ident: 'KSFO', lat: 37.6188, lng: -122.3748, type: 'large' },
+                { name: 'Oakland Intl', ident: 'KOAK', lat: 37.7213, lng: -122.2207, type: 'large' },
+                { name: 'San Jose Intl', ident: 'KSJC', lat: 37.3639, lng: -121.9244, type: 'large' },
+                { name: 'Palo Alto', ident: 'KPAO', lat: 37.4611, lng: -122.1147, type: 'small' },
+                { name: 'Hayward Exec', ident: 'KHWD', lat: 37.6589, lng: -122.1224, type: 'small' },
+                { name: 'Livermore', ident: 'KLVK', lat: 37.6934, lng: -121.8208, type: 'small' },
+                { name: 'Concord', ident: 'KCCR', lat: 37.9897, lng: -122.0569, type: 'small' },
+                { name: 'Napa County', ident: 'KAPC', lat: 38.2132, lng: -122.2808, type: 'small' },
+                { name: 'Sonoma County', ident: 'KSTS', lat: 38.5090, lng: -122.8129, type: 'regional' },
+                { name: 'Monterey Regional', ident: 'KMRY', lat: 36.5870, lng: -121.8429, type: 'regional' }
+            ];
+
+            // Navaids
+            const navaids = [
+                { name: 'SFO VOR', ident: 'SFO', lat: 37.619, lng: -122.375, type: 'VOR' },
+                { name: 'OAK VOR', ident: 'OAK', lat: 37.721, lng: -122.221, type: 'VOR' },
+                { name: 'SJC VOR', ident: 'SJC', lat: 37.364, lng: -121.925, type: 'VOR' },
+                { name: 'PALO NDB', ident: 'PAO', lat: 37.461, lng: -122.115, type: 'NDB' },
+                { name: 'HAYW NDB', ident: 'HWD', lat: 37.659, lng: -122.122, type: 'NDB' }
+            ];
+
+            // Traffic (simulated aircraft)
+            const traffic = [];
+            const callsigns = ['UAL123', 'SWA456', 'DAL789', 'AAL234', 'VRD345', 'JBU567', 'ASA678', 'FDX789'];
+            for (let i = 0; i < 12; i++) {
+                traffic.push({
+                    callsign: callsigns[Math.floor(Math.random() * callsigns.length)],
+                    lat: 37.7 + (Math.random() - 0.5) * 1.5,
+                    lng: -122.4 + (Math.random() - 0.5) * 1.5,
+                    altitude: Math.floor(5000 + Math.random() * 35000),
+                    heading: Math.floor(Math.random() * 360),
+                    speed: Math.floor(120 + Math.random() * 380)
+                });
+            }
+
+            mockData.airports = airports;
+            mockData.navaids = navaids;
+            mockData.traffic = traffic;
+        }
+
+        // Initialize map layers and markers
+        function initializeMap() {
+            map.on('load', () => {
+                // Add aircraft position marker
+                const el = document.createElement('div');
+                el.className = 'aircraft-marker';
+                el.innerHTML = '<i class="fas fa-plane"></i>';
+                
+                new mapboxgl.Marker(el)
+                    .setLngLat([-122.4194, 37.7749])
+                    .addTo(map);
+
+                // Add mock airports
+                mockData.airports.forEach(airport => {
+                    const el = document.createElement('div');
+                    el.style.width = '24px';
+                    el.style.height = '24px';
+                    el.style.background = 'rgba(0, 255, 255, 0.3)';
+                    el.style.border = '2px solid #00ffff';
+                    el.style.borderRadius = '8px';
+                    el.style.display = 'flex';
+                    el.style.alignItems = 'center';
+                    el.style.justifyContent = 'center';
+                    el.style.fontSize = '12px';
+                    el.style.color = '#fff';
+                    el.innerHTML = '✈';
+                    
+                    const popup = new mapboxgl.Popup({ offset: 25 }).setHTML(
+                        `<strong>${airport.name}</strong><br>${airport.ident}<br>Type: ${airport.type}`
+                    );
+                    
+                    new mapboxgl.Marker(el)
+                        .setLngLat([airport.lng, airport.lat])
+                        .setPopup(popup)
+                        .addTo(map);
+                });
+
+                // Add mock navaids
+                mockData.navaids.forEach(navaid => {
+                    const el = document.createElement('div');
+                    el.style.width = '16px';
+                    el.style.height = '16px';
+                    el.style.background = 'rgba(255, 255, 0, 0.3)';
+                    el.style.border = '2px solid #ffff00';
+                    el.style.borderRadius = '50%';
+                    
+                    const popup = new mapboxgl.Popup({ offset: 25 }).setHTML(
+                        `<strong>${navaid.name}</strong><br>${navaid.ident}<br>Type: ${navaid.type}`
+                    );
+                    
+                    new mapboxgl.Marker(el)
+                        .setLngLat([navaid.lng, navaid.lat])
+                        .setPopup(popup)
+                        .addTo(map);
+                });
+
+                // Add traffic markers
+                updateTrafficMarkers();
+
+                // Add airspace polygons (simplified)
+                map.addSource('airspace-source', {
+                    type: 'geojson',
+                    data: {
+                        type: 'FeatureCollection',
+                        features: [
+                            {
+                                type: 'Feature',
+                                properties: { name: 'SFO Class B', type: 'Class B' },
+                                geometry: {
+                                    type: 'Polygon',
+                                    coordinates: [[
+                                        [-122.8, 37.2],
+                                        [-122.8, 38.0],
+                                        [-121.8, 38.0],
+                                        [-121.8, 37.2],
+                                        [-122.8, 37.2]
+                                    ]]
+                                }
+                            }
+                        ]
+                    }
+                });
+
+                map.addLayer({
+                    id: 'airspaces',
+                    type: 'fill',
+                    source: 'airspace-source',
+                    paint: {
+                        'fill-color': '#00ffff',
+                        'fill-opacity': 0.1,
+                        'fill-outline-color': '#00ffff'
+                    }
+                });
+
+                // Update layer visibility based on initial state
+                updateLayerVisibility();
+            });
+        }
+
+        // Update traffic markers
+        function updateTrafficMarkers() {
+            // Clear existing traffic markers
+            document.querySelectorAll('.traffic-marker').forEach(el => el.remove());
+            
+            mockData.traffic.forEach(plane => {
+                const el = document.createElement('div');
+                el.className = 'traffic-marker';
+                el.style.width = '20px';
+                el.style.height = '20px';
+                el.style.background = 'rgba(255, 0, 0, 0.5)';
+                el.style.border = '2px solid #ff0000';
+                el.style.borderRadius = '50%';
+                el.style.transform = `rotate(${plane.heading}deg)`;
+                el.style.cursor = 'pointer';
+                
+                const popup = new mapboxgl.Popup({ offset: 25 }).setHTML(
+                    `<strong>${plane.callsign}</strong><br>FL${Math.floor(plane.altitude/100)}<br>${plane.speed}kts<br>${plane.heading}°`
+                );
+                
+                new mapboxgl.Marker(el)
+                    .setLngLat([plane.lng, plane.lat])
+                    .setPopup(popup)
+                    .addTo(map);
+            });
+        }
+
+        // Update layer visibility based on checkboxes
+        function updateLayerVisibility() {
+            layers.forEach(layer => {
+                const checkbox = document.getElementById(`layer-${layer.id}`);
+                if (checkbox) {
+                    layer.visible = checkbox.checked;
+                }
+            });
+
+            // Update map visibility
+            // Airspaces
+            map.setLayoutProperty('airspaces', 'visibility', layers.find(l => l.id === 'airspaces').visible ? 'visible' : 'none');
+            
+            // Weather radar overlay
+            document.getElementById('radarOverlay').style.display = layers.find(l => l.id === 'weather').visible ? 'block' : 'none';
+            
+            // Wind particles visibility handled by canvas animation
+        }
+
+        // Render layer list
+        function renderLayers() {
+            const container = document.getElementById('layersContainer');
+            container.innerHTML = '';
+            
+            const categories = {
+                base: 'Base Map',
+                chart: 'Charts',
+                overlay: 'Overlays',
+                weather: 'Weather',
+                traffic: 'Traffic'
+            };
+            
+            Object.entries(categories).forEach(([category, title]) => {
+                const categoryLayers = layers.filter(l => l.category === category);
+                if (categoryLayers.length === 0) return;
+                
+                const categoryHtml = `
+                    <div style="margin-top: 10px; font-size: 12px; color: #8899aa;">${title}</div>
+                `;
+                container.innerHTML += categoryHtml;
+                
+                categoryLayers.forEach(layer => {
+                    const layerHtml = `
+                        <div class="layer-item" onclick="document.getElementById('layer-${layer.id}').click()">
+                            <input type="checkbox" id="layer-${layer.id}" ${layer.visible ? 'checked' : ''} onchange="updateLayerVisibility()">
+                            <div class="layer-icon"><i class="fas ${layer.icon}"></i></div>
+                            <div class="layer-info">
+                                <div class="layer-name">${layer.name}</div>
+                                <div class="layer-type">${layer.type}</div>
+                            </div>
+                            <div class="layer-opacity">
+                                <div class="layer-opacity-fill" style="width: ${layer.id === 'weather' ? '70' : '100'}%"></div>
+                            </div>
+                        </div>
+                    `;
+                    container.innerHTML += layerHtml;
+                });
+            });
+        }
+
+        // Wind particle system
+        function initWindParticles() {
+            const canvas = document.getElementById('windCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            function resizeCanvas() {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
+            
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas();
+            
+            // Create particles
+            const particleCount = 150;
+            for (let i = 0; i < particleCount; i++) {
+                windParticles.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    vx: (Math.random() - 0.5) * 2,
+                    vy: (Math.random() - 0.5) * 2,
+                    life: Math.random()
+                });
+            }
+            
+            function animateWind() {
+                const weatherLayer = layers.find(l => l.id === 'wind');
+                if (!weatherLayer.visible) {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    animationFrame = requestAnimationFrame(animateWind);
+                    return;
+                }
+                
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                
+                // Update and draw particles
+                windParticles.forEach(p => {
+                    // Simulate wind patterns (circular flow)
+                    const angle = p.x * 0.001 + p.y * 0.001 + Date.now() * 0.0001;
+                    const speed = 1.5 + Math.sin(angle) * 0.5;
+                    
+                    p.vx = Math.cos(angle) * speed;
+                    p.vy = Math.sin(angle) * speed;
+                    
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    
+                    // Wrap around screen
+                    if (p.x < 0) p.x = canvas.width;
+                    if (p.x > canvas.width) p.x = 0;
+                    if (p.y < 0) p.y = canvas.height;
+                    if (p.y > canvas.height) p.y = 0;
+                    
+                    // Draw particle
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(0, 255, 255, ${0.3 * p.life})`;
+                    ctx.fill();
+                    
+                    // Draw direction line
+                    ctx.beginPath();
+                    ctx.moveTo(p.x, p.y);
+                    ctx.lineTo(p.x + p.vx * 5, p.y + p.vy * 5);
+                    ctx.strokeStyle = `rgba(0, 255, 255, ${0.2 * p.life})`;
+                    ctx.stroke();
+                });
+                
+                animationFrame = requestAnimationFrame(animateWind);
+            }
+            
+            animateWind();
+        }
+
+        // Performance monitoring
+        function initPerformanceMonitor() {
+            function updatePerformance() {
+                frames++;
+                const now = performance.now();
+                const delta = now - lastFpsUpdate;
+                
+                if (delta >= 1000) {
+                    currentFps = frames;
+                    frames = 0;
+                    lastFpsUpdate = now;
+                    
+                    document.getElementById('fpsValue').textContent = currentFps;
+                    document.getElementById('memoryValue').textContent = 
+                        `${Math.floor(Math.random() * 50 + 100)} MB`;
+                    document.getElementById('layersValue').textContent = 
+                        layers.filter(l => l.visible).length;
+                    document.getElementById('zoomValue').textContent = 
+                        map.getZoom().toFixed(1);
+                    
+                    const center = map.getCenter();
+                    document.getElementById('coordValue').textContent = 
+                        `${center.lat.toFixed(1)}, ${center.lng.toFixed(1)}`;
+                }
+                
+                requestAnimationFrame(updatePerformance);
+            }
+            
+            updatePerformance();
+        }
+
+        // Center map on aircraft
+        function centerOnAircraft() {
+            map.flyTo({
+                center: [-122.4194, 37.7749],
+                zoom: 10,
+                pitch: 45
+            });
+        }
+
+        // Toggle layer panel
+        function toggleLayerPanel() {
+            const panel = document.querySelector('.layer-panel');
+            panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+        }
+
+        // Switch screen
+        function switchScreen(screen) {
+            currentScreen = screen;
+            
+            // Update nav items
+            document.querySelectorAll('.nav-item').forEach((item, index) => {
+                item.classList.remove('active');
+            });
+            event.currentTarget.classList.add('active');
+            
+            // Show/hide panels based on screen
+            const layerPanel = document.querySelector('.layer-panel');
+            const debugPanel = document.getElementById('debugPanel');
+            
+            layerPanel.style.display = 'block';
+            debugPanel.style.display = 'none';
+            
+            if (screen === 'debug') {
+                debugPanel.style.display = 'block';
+            } else if (screen === 'layers') {
+                // Layer panel already visible
+            } else if (screen === 'offline') {
+                alert('Offline maps screen - Mock implementation');
+            } else if (screen === 'settings') {
+                alert('Settings screen - Mock implementation');
+            }
+        }
+
+        // Altitude slider
+        document.getElementById('altitudeSlider').addEventListener('input', (e) => {
+            currentAltitude = parseInt(e.target.value);
+            document.getElementById('altitudeDisplay').textContent = 
+                (currentAltitude / 1000).toFixed(1) + 'K';
+            
+            // Update map pitch based on altitude
+            const pitch = Math.min(60, 30 + (currentAltitude / 50000) * 30);
+            map.setPitch(pitch);
+        });
+
+        // Initialize everything
+        generateMockData();
+        renderLayers();
+        initWindParticles();
+        initPerformanceMonitor();
+        
+        map.on('load', () => {
+            initializeMap();
+            
+            // Simulate traffic updates
+            setInterval(() => {
+                if (layers.find(l => l.id === 'traffic').visible) {
+                    mockData.traffic.forEach(plane => {
+                        // Simple movement simulation
+                        plane.lng += (Math.random() - 0.5) * 0.01;
+                        plane.lat += (Math.random() - 0.5) * 0.01;
+                        plane.altitude += (Math.random() - 0.5) * 500;
+                        plane.heading = (plane.heading + (Math.random() - 0.5) * 10) % 360;
+                    });
+                    updateTrafficMarkers();
+                }
+            }, 5000);
+            
+            // Simulate offline cache
+            setInterval(() => {
+                const cacheValue = document.getElementById('cacheValue');
+                const current = parseInt(cacheValue.textContent);
+                if (current > 20) {
+                    cacheValue.textContent = (current - 1) + '%';
+                }
+            }, 30000);
+        });
+
+        // Cleanup animation on page unload
+        window.addEventListener('beforeunload', () => {
+            if (animationFrame) {
+                cancelAnimationFrame(animationFrame);
+            }
+        });
+    </script>
+</body>
+</html>
